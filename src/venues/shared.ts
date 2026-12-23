@@ -55,6 +55,8 @@ interface Fields {
   min?: unknown;
   max?: unknown;
   notional?: unknown;
+  quoteStep?: unknown;
+  maxMarketFunds?: unknown;
 }
 
 export function rules(pair: Pair, instrument: unknown, f: Fields): InstrumentRules {
@@ -69,6 +71,8 @@ export function rules(pair: Pair, instrument: unknown, f: Fields): InstrumentRul
     ...pair, instrument, priceTick: tick?.toFixed() ?? null, priceSignificantFigures: tick ? null : 5,
     qtyStep: step.toFixed(), contractSize: pair.market === 'spot' ? '1' : amount(f.contract, 'contractSize').toFixed(),
     minQty, maxQty, minNotional: bound(f.notional, 'minNotional'),
+    quoteStep: f.quoteStep == null ? null : amount(f.quoteStep, 'quoteStep').toFixed(),
+    maxMarketFunds: bound(f.maxMarketFunds, 'maxMarketFunds'),
     priceDecimals: tick?.dp() ?? f.sigDecimals!, qtyDecimals: step.dp()
   };
 }

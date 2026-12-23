@@ -7,7 +7,7 @@ export function gate(p: Pair, data: unknown) {
     requireMatch(r.id === id && r.base === p.base && r.quote === p.quote && r.trade_status === 'tradable');
     return rules(p, r.id, {
       tick: increment(r.precision, 'precision'), step: increment(r.amount_precision, 'amount_precision'),
-      min: r.min_base_amount, max: r.max_base_amount, notional: r.min_quote_amount
+      maxMarketFunds: r.market_order_max_money, min: r.min_base_amount, max: r.max_base_amount, notional: r.min_quote_amount
     });
   }
   requireMatch(p.quote === 'USDT' && r.name === id && r.type === 'direct' && r.in_delisting !== true);

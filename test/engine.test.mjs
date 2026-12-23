@@ -146,3 +146,61 @@ test('journal writers exclude one another', async t => {
   finally { release(); }
   assert.equal((await first).completedRuns,1);
 });
+
+test('SIGTERM during submission drains the acknowledgement and cancels that order', async t => {
+  const o = {...setup(t), runs:2};
+  const original = RestClient.prototype.submitSpotOrder;
+  t.mock.method(RestClient.prototype, 'submitSpotOrder', async p => {
+    process.emit('SIGTERM');
+    return original(p);
+  });
+  const result = await runDcaSchedule(o);
+  assert.equal(result.remainingRuns,1);
+  assert.equal(result.lastEvent,'canceled');
+  assert.deepEqual(canceled,['managed-1']);
+});
+
+test('process death releases exclusive ownership and retains the in-flight reservation',
+  {skip: process.platform !== 'linux', timeout: 10000}, async t => {
+    const {spawn} = await import('node:child_process');
+    const {once} = await import('node:events');
+    const o = setup(t);
+    const child = spawn(process.execPath,['--import','./test/offline.mjs','--import','./test/gate-mock.mjs',
+      '--input-type=module','-e',`
+      import {RestClient} from 'gateio-api';
+      import {runDcaSchedule} from './dist/index.js';
+      RestClient.prototype.submitSpotOrder = async () => {
+        process.send('submitting');
+        await new Promise(() => {});
+      };
+      await runDcaSchedule(JSON.parse(process.argv[1]));
+      `, JSON.stringify(o)], {stdio:['ignore','ignore','inherit','ipc']});
+    t.after(() => child.kill('SIGKILL'));
+    const exit = once(child,'exit');
+    await once(child,'message');
+    child.kill('SIGKILL');
+    await exit;
+    assert.equal(journalStatus(o.journal).committedNotional,'49.7502');
+    await assert.rejects(runDcaSchedule(o), /Unconfirmed submission/);
+    assert.equal(orders.size,0);
+});
+
+test('native quote-funded market buys send their capped quote amount', async t => {
+  const o = setup(t);
+  const r = await runDcaSchedule({...o,orderType:'market'});
+  const [submitted] = orders.values();
+  assert.equal(submitted.type,'market');
+  assert.equal(submitted.amount,o.quoteAmount);
+  assert.equal(submitted.price,undefined);
+  assert.equal(r.committedNotional,'50');
+});
+
+test('base-sized market requests use a book-edge IOC limit', async t => {
+  const o = setup(t);
+  await runDcaSchedule({...o,side:'sell',orderType:'market'});
+  const [submitted] = orders.values();
+  assert.equal(submitted.type,'limit');
+  assert.equal(submitted.time_in_force,'ioc');
+  assert.equal(submitted.price,'29999.9');
+  assert.equal(submitted.amount,'0.00166');
+});

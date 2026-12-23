@@ -1,5 +1,7 @@
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { closeSync, existsSync, fsyncSync, openSync, realpathSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import { basename, dirname, join } from 'node:path';
 import { D } from './decimal.js';
 import { clientTag } from './broker.js';
 import { settings, type Settings } from './plan.js';
@@ -72,7 +74,7 @@ export class Journal {
       this.pending.delete(r.run);
     } else if (r.event === 'closed' || r.event === 'canceled') {
       valid(this.open.get(r.run)?.orderId === r.orderId && this.open.delete(r.run));
-    } else if (r.event === 'error' && intent) {
+    } else if (r.event === 'error' && (intent || this.open.has(r.run))) {
       // The venue may have accepted the order. Retain its slot and reservation.
     } else {
       valid(r.run === this.lastRun + 1);
@@ -140,7 +142,13 @@ export class Journal {
       return j;
     }
     const header: Header = {version: 1, event: 'schedule', seed: randomUUID(), options, live, account};
-    if (path) append(path, header, 'wx');
+    if (path) {
+      append(path, header, 'wx');
+      if (process.platform !== 'win32') {
+        const parent = openSync(dirname(path), 'r');
+        try { fsyncSync(parent); } finally { closeSync(parent); }
+      }
+    }
     return new Journal(header, path);
   }
 }
@@ -154,7 +162,20 @@ function append(path: string, record: object, flags = 'a') {
 export async function exclusive<T>(path: string | undefined, fn: () => Promise<T>) {
   if (path === undefined) return fn();
   if (typeof path !== 'string' || !path.trim()) throw new Error('Expected journal path');
-  const lock = path + '.lock';
+  const canonical = existsSync(path) ? realpathSync(path) : join(realpathSync(dirname(path)), basename(path));
+  if (process.platform === 'linux' || process.platform === 'win32') {
+    // Abstract Unix socket / named pipe: the kernel releases ownership on process death.
+    const name = 'dca-journal-' + createHash('sha256').update(canonical).digest('hex');
+    const address = process.platform === 'linux' ? '\0' + name : '\\\\.\\pipe\\' + name;
+    const server = createServer(socket => socket.destroy());
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', () => reject(new Error('Cannot lock journal. Check its active writer')));
+      server.listen(address, resolve);
+    });
+    try { return await fn(); }
+    finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  }
+  const lock = canonical + '.lock';
   try { writeFileSync(lock, String(process.pid) + '\n', {flag: 'wx', mode: 0o600}); }
   catch { throw new Error('Cannot lock journal. Check its directory or active writer'); }
   try { return await fn(); } finally { unlinkSync(lock); }

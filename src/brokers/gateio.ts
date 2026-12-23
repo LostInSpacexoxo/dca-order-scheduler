@@ -7,8 +7,9 @@ export function gateio(market: Market): Broker {
   const c = new RestClient(keys('GATEIO'), {...network, headers: {'X-Gate-Size-Decimal': '1'}});
   if (market === 'spot') return {
     async submit(p, text) {
-      const r = await c.submitSpotOrder({currency_pair: p.instrument, type: 'limit', side: p.side, account: 'spot',
-        price: p.price, amount: p.quantity, text, time_in_force: p.orderType === 'market' ? 'ioc' : 'gtc'});
+      const r = await c.submitSpotOrder({currency_pair: p.instrument, side: p.side, account: 'spot', text,
+        ...(p.execution === 'quote_market' ? {type: 'market', amount: p.notional} :
+          {type: 'limit', price: p.price, amount: p.quantity}), time_in_force: p.orderType === 'market' ? 'ioc' : 'gtc'});
       return orderId(r.id);
     },
     async closed(o) {

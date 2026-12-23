@@ -11,7 +11,7 @@ export function kraken(p: Pair, data: unknown) {
     });
     const step = new D(increment(r.lot_decimals, 'lot_decimals')).times(amount(r.lot_multiplier, 'lot_multiplier'));
     return rules(p, r.altname, {
-      tick: r.tick_size ?? increment(r.pair_decimals, 'pair_decimals'), step: step.toFixed(),
+      quoteStep: increment(r.cost_decimals, 'cost_decimals'), tick: r.tick_size ?? increment(r.pair_decimals, 'pair_decimals'), step: step.toFixed(),
       min: amount(r.ordermin, 'ordermin').toFixed(), notional: r.costmin
     });
   }

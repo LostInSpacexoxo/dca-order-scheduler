@@ -11,7 +11,8 @@ export function coinbase(market: Market): Broker {
       async submit(p, client_order_id) {
         const limit = {base_size: p.quantity, limit_price: p.price};
         const r = await c.submitOrder({product_id: p.instrument, side: p.side === 'buy' ? 'BUY' : 'SELL',
-          client_order_id, order_configuration: p.orderType === 'market' ? {sor_limit_ioc: limit} : {limit_limit_gtc: limit}});
+          client_order_id, order_configuration: p.execution === 'quote_market' ?
+            {market_market_ioc: {quote_size: p.notional}} : p.orderType === 'market' ? {sor_limit_ioc: limit} : {limit_limit_gtc: limit}});
         check(r.success);
         return orderId(r.success_response?.order_id);
       },

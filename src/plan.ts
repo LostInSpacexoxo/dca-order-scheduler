@@ -9,6 +9,7 @@ export function positiveInteger(value: number, name: string) {
 
 function intervalMs(raw: number | string) {
   if (typeof raw === 'number') return positiveInteger(raw, 'interval');
+  if (typeof raw !== 'string') throw new Error('Invalid interval');
   const match = /^(\d+)(ms|s|m|h|d)?$/.exec(raw);
   if (!match) throw new Error('Invalid interval');
   const units: Record<string, number> = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
@@ -52,11 +53,21 @@ export function preview(o: Settings, context: VenueContext) {
   // have both a five-significant-figure limit and an asset decimal limit.
   const tick = context.priceTick ? new D(context.priceTick) :
     new D(10).pow(Math.min(0, Math.max(-context.priceDecimals, raw.e - 4)));
-  const grid = raw.div(tick);
-  const price = (buy === market ? grid.ceil() : grid.floor()).times(tick);
+  const upward = buy === market;
+  const snap = (value: typeof raw, grid: typeof raw) =>
+    value.toNearest(grid, upward ? D.ROUND_CEIL : D.ROUND_FLOOR);
+  let price = snap(raw, tick);
+  // A rounded-up candidate can cross into a coarser price tier.
+  for (const tier of context.priceTiers ?? []) {
+    if (price.lt(tier.from)) break;
+    price = snap(raw, new D(tier.tick));
+  }
   if (price.lte(0)) throw new Error('Price rounds to zero');
-  const qty = new D(o.quoteAmount).divToInt(price.times(contractSize).times(qtyStep)).times(qtyStep);
-  const base = qty.times(contractSize), notional = base.times(price);
+  const quoteFunded = market && buy && o.market === 'spot' && o.exchange !== 'hyperliquid';
+  const funds = new D(o.quoteAmount);
+  const spend = quoteFunded && context.quoteStep ? funds.divToInt(context.quoteStep).times(context.quoteStep) : funds;
+  const qty = spend.divToInt(price.times(contractSize).times(qtyStep)).times(qtyStep);
+  const base = qty.times(contractSize), notional = quoteFunded ? spend : base.times(price);
   let status: 'planned' | 'skipped_price_guard' | 'cap_blocked' | 'error' = 'planned';
   let reason: string | null = null;
   if ((o.minPrice && ref.lt(o.minPrice)) || (o.maxPrice && ref.gt(o.maxPrice))) {
@@ -65,12 +76,12 @@ export function preview(o: Settings, context: VenueContext) {
     status = 'cap_blocked';
     reason = 'Notional cap';
   } else if (qty.isZero() || qty.lt(context.minQty ?? '0') || (context.maxQty && qty.gt(context.maxQty)) ||
-      notional.lt(context.minNotional ?? '0')) {
+      (quoteFunded && context.maxMarketFunds && notional.gt(context.maxMarketFunds)) || notional.lt(context.minNotional ?? '0')) {
     status = 'error';
     reason = 'Order outside venue size or notional limits';
   }
   return {exchange: o.exchange, market: o.market, symbol: o.symbol, instrument: context.instrument,
-    side: o.side, orderType: o.orderType, referencePrice, price: price.toFixed(), quantity: qty.toFixed(),
+    side: o.side, orderType: o.orderType, execution: quoteFunded ? 'quote_market' : market ? 'limit_ioc' : 'limit_gtc', referencePrice, price: price.toFixed(), quantity: qty.toFixed(),
     baseQuantity: base.toFixed(), notional: notional.toFixed(), runs: o.runs, intervalMs: o.interval, status, reason};
 }
 export type OrderPlan = ReturnType<typeof preview>;

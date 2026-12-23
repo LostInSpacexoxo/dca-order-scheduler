@@ -8,7 +8,10 @@ Provide a dry-run-first ESM library and CLI for fixed quote budgets on Gate, KuC
 
 - Normalize SDK public market responses through the same parser in fixture and network mode. Use decimal.js for financial calculations and decimal strings at API boundaries.
 - Use passive side-aware limit rounding and size down in venue units. Refuse execution when venue constraints or hard budget bounds cannot be guaranteed.
+- Use native quote-funded market buys on supported spot venues. Express base-sized market requests as immediate-or-cancel limits at the book edge. Report the execution method in the plan.
+- Enforce caps on submitted quote exposure, exclusive of fees. Keep the entire reservation after cancellation so partial fills cannot free budget incorrectly.
 - Record an intent before submission. Count outstanding or ambiguous submissions conservatively across restarts. Serialize journal writers and bind journals to their schedule. Only cancel individually identified orders.
+- Use a kernel-owned local journal lock on Linux and Windows and an exclusive lock file elsewhere. Retain ambiguous submissions for venue reconciliation.
 - Keep authenticated SDK construction behind explicit live authorization. Omit sensitive SDK errors from public output.
 
 ## Acceptance criteria

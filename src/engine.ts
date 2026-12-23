@@ -28,10 +28,20 @@ async function refresh(j: Journal, broker: Broker, cancel: boolean, timeout?: nu
         if (!cancel && !(timeout && Date.now() - o.submittedAt >= timeout)) continue;
         await broker.cancel(o);
         // An accepted cancel request may still be pending at the matching engine.
-        if (!await broker.closed(o)) throw new Error();
+        let closed = await broker.closed(o);
+        for (const delay of [100, 300, 1000]) {
+          if (closed) break;
+          await sleep(delay);
+          closed = await broker.closed(o);
+        }
+        if (!closed) throw new Error();
         event = 'canceled';
       }
-    } catch { failed = true; continue; }
+    } catch {
+      j.record({event: 'error', run: o.run, reason: 'Managed order state unconfirmed'});
+      failed = true;
+      continue;
+    }
     j.record({event, run: o.run, orderId: o.orderId});
   }
   if (failed) throw new Error('Could not confirm managed order state. Outstanding reservations retained');
@@ -78,8 +88,6 @@ export async function runDcaSchedule(input: RunOptions): Promise<ScheduleStatus>
       for (const run of j.pending.keys()) j.record({event: 'dry_run', run});
       // Sleep until the earlier of the next slot and the oldest unfilled order's deadline.
       while (!stop.signal.aborted) {
-        if (broker && j.open.size) await refresh(j, broker, false, timeout);
-        if (stop.signal.aborted) break;
         const remaining = j.lastRun < o.runs;
         const oldest = j.open.values().next().value;
         const expiry = oldest && timeout ? oldest.submittedAt + timeout : Infinity;
@@ -87,7 +95,9 @@ export async function runDcaSchedule(input: RunOptions): Promise<ScheduleStatus>
         const due = !remaining ? Infinity : j.lastRun ? j.lastTime + o.interval : 0;
         const wait = Math.min(due, expiry) - Date.now();
         if (wait > 0) { await pause(wait, stop.signal); continue; }
-        if (!remaining) continue;
+        if (broker && j.open.size) await refresh(j, broker, false, timeout);
+        if (stop.signal.aborted) break;
+        if (!remaining || Date.now() < due) continue;
         const run = j.lastRun + 1;
         let p;
         try { p = preview(o, await fetchVenueContext(o)); }
@@ -98,11 +108,13 @@ export async function runDcaSchedule(input: RunOptions): Promise<ScheduleStatus>
         if (stop.signal.aborted) break;
         if (p.status !== 'planned') {
           j.record({event: p.status, run, reason: p.reason ?? undefined, referencePrice: p.referencePrice});
+          if (live && p.status === 'cap_blocked') break;
           continue;
         }
         const exhausted = j.committed.plus(p.notional).gt(o.maxTotalNotional);
         if (exhausted || j.open.size >= o.maxOpenOrders) {
           j.record({event: 'cap_blocked', run, reason: exhausted ? 'Total notional cap' : 'Open order cap'});
+          if (live && exhausted) break;
           continue;
         }
         const tag = clientTag(o, j.header.seed, run);

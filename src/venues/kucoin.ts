@@ -5,7 +5,7 @@ export function kucoin(p: Pair, data: unknown) {
     const r = row(data);
     requireMatch(r.baseCurrency === p.base && r.quoteCurrency === p.quote && r.enableTrading === true);
     return rules(p, r.symbol, {
-      tick: r.priceIncrement, step: r.baseIncrement, min: amount(r.baseMinSize, 'baseMinSize', true).toFixed(),
+      quoteStep: r.quoteIncrement, maxMarketFunds: r.quoteMaxSize, tick: r.priceIncrement, step: r.baseIncrement, min: amount(r.baseMinSize, 'baseMinSize', true).toFixed(),
       max: amount(r.baseMaxSize, 'baseMaxSize').toFixed(), notional: amount(r.minFunds, 'minFunds', true).toFixed()
     });
   }

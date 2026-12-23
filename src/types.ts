@@ -11,6 +11,7 @@ export interface InstrumentRules {
   base: string;
   quote: string;
   priceTick: string | null;
+  priceTiers?: {from: string; tick: string}[];
   priceSignificantFigures: number | null;
   /** Base units on spot, contract counts on perp. minQty and maxQty use the same unit. */
   qtyStep: string;
@@ -18,6 +19,9 @@ export interface InstrumentRules {
   minQty: string | null;
   maxQty: string | null;
   minNotional: string | null;
+  /** Quote increment and quote ceiling for native quote-funded market buys. */
+  quoteStep: string | null;
+  maxMarketFunds: string | null;
   priceDecimals: number;
   qtyDecimals: number;
 }

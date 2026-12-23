@@ -4,7 +4,7 @@ export function htx(p: Pair, data: unknown) {
   if (p.market === 'spot') {
     const r = match(records(data), r => r.bc === p.base.toLowerCase() && r.qc === p.quote.toLowerCase() && r.state === 'online');
     return rules(p, r.symbol, {
-      tick: increment(r.pp, 'pp'), step: increment(r.ap, 'ap'), notional: r.minov,
+      quoteStep: increment(r.vp, 'vp'), maxMarketFunds: r.bmmaxov, tick: increment(r.pp, 'pp'), step: increment(r.ap, 'ap'), notional: r.minov,
       max: r.maxoa
     });
   }

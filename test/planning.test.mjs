@@ -34,3 +34,15 @@ for (const [exchange, spot, spotId, perp, perpId, multiplier] of markets) {
     });
   }
 }
+
+test('Coinbase rounds across a Global Derivatives tick tier', async () => {
+  const {fixtures} = await import('../dist/fixtures.js');
+  const instrument = fixtures.coinbase.perp[0];
+  const saved = instrument.tick_size_steps;
+  try {
+    instrument.tick_size_steps = [{above_price:'30000',tick_size:'5'}];
+    const p = await planDca({exchange:'coinbase',market:'perp',symbol:'BTC/USDC',fixture:true,
+      side:'sell',quoteAmount:'50',interval:1,runs:1,limitOffsetBps:'0.3'});
+    assert.equal(p.price,'30005');
+  } finally { instrument.tick_size_steps = saved; }
+});

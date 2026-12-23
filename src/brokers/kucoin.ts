@@ -9,8 +9,9 @@ export function kucoin(market: Market): Broker {
     const c = new SpotClient(auth, network);
     return {
       async submit(p, clientOid) {
-        const { data } = await c.submitHFOrder({clientOid, type: 'limit', side: p.side, symbol: p.instrument,
-          price: p.price, size: p.quantity, timeInForce: p.orderType === 'market' ? 'IOC' : 'GTC'});
+        const { data } = await c.submitHFOrder({clientOid, side: p.side, symbol: p.instrument,
+          ...(p.execution === 'quote_market' ? {type: 'market', funds: p.notional} :
+            {type: 'limit', price: p.price, size: p.quantity, timeInForce: p.orderType === 'market' ? 'IOC' : 'GTC'})});
         return orderId(data.orderId);
       },
       async closed(o) {

@@ -11,7 +11,8 @@ export function htx(market: Market): Broker {
     return {
       async submit(p, tag) {
         const {data} = await c.submitOrder({'account-id': account, 'client-order-id': tag, symbol: p.instrument,
-          type: `${p.side}-${p.orderType === 'market' ? 'ioc' : 'limit'}`, amount: p.quantity, price: p.price});
+          ...(p.execution === 'quote_market' ? {type: 'buy-market', amount: p.notional} :
+            {type: `${p.side}-${p.orderType === 'market' ? 'ioc' : 'limit'}`, amount: p.quantity, price: p.price})});
         return orderId(data);
       },
       async closed(o) {

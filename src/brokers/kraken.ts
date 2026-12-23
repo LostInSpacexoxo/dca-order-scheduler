@@ -8,8 +8,9 @@ export function kraken(market: Market): Broker {
     const c = new SpotClient(keys('KRAKEN'), network);
     return {
       async submit(p, cl_ord_id) {
-        const {result} = await c.submitOrder({cl_ord_id, pair: p.instrument, type: p.side, ordertype: 'limit',
-          volume: p.quantity, price: p.price, timeinforce: p.orderType === 'market' ? 'IOC' : 'GTC'});
+        const {result} = await c.submitOrder({cl_ord_id, pair: p.instrument, type: p.side, ...(p.execution === 'quote_market' ?
+            {ordertype: 'market', oflags: 'viqc', volume: p.notional} :
+            {ordertype: 'limit', volume: p.quantity, price: p.price, timeinforce: p.orderType === 'market' ? 'IOC' : 'GTC'})});
         check(result.txid.length === 1);
         return orderId(result.txid[0]);
       },

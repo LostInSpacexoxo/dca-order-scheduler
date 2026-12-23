@@ -41,3 +41,17 @@ test('CLI live requires keys, refuses caps, submits and cancels using mocked SDK
   assert.equal(JSON.parse(run.stdout).lastEvent,'canceled');
   assert(!(run.stdout + run.stderr + readFileSync(journal,'utf8')).includes(marker));
 });
+
+test('README fixture examples reproduce the published bytes', t => {
+  const dir = mkdtempSync(join(tmpdir(),'dca-readme-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const readme = readFileSync(new URL('../README.md',import.meta.url),'utf8');
+  const examples = [...readme.matchAll(/```sh\nnpx dca-order-scheduler (.+)\n```\n\n```text\n([\s\S]*?)```/g)];
+  assert.equal(examples.length,3);
+  for (const [,command,expected] of examples) {
+    const run = spawnSync(process.execPath,['--import',new URL('./offline.mjs',import.meta.url).href,
+      new URL('../dist/cli.js',import.meta.url).pathname,...command.split(' ')],{cwd:dir,encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    assert.equal(run.stdout,expected);
+  }
+});
