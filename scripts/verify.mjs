@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +12,14 @@ const env = {...process.env, npm_config_offline:'true', npm_config_audit:'false'
 const run = (cmd, args, cwd = root) => execFileSync(cmd, args, {cwd,env,encoding:'utf8',stdio:['ignore','pipe','inherit']}).trim();
 const npm = (...args) => run(process.execPath,[process.env.npm_execpath,...args]);
 try {
+  const cache = npm('config','get','cache');
+  try { accessSync(cache, constants.W_OK); }
+  catch {
+    // npm needs a writable content cache even for an offline pack or git prepare.
+    env.npm_config_cache = join(temp,'cache');
+    cpSync(join(cache,'_cacache'),join(env.npm_config_cache,'_cacache'),
+      {recursive:true, mode:constants.COPYFILE_FICLONE});
+  }
   const sha = run('git',['rev-parse','HEAD']);
   const packed = npm('pack','--silent','--offline','--pack-destination',temp).split('\n').at(-1);
   const installs = {tarball: join(temp,packed), git: 'git+' + pathToFileURL(root).href + '#' + sha};
