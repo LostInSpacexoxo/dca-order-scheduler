@@ -43,7 +43,7 @@ test('both inclusive price guards, venue minimums, caps and negative offsets', a
   assert.equal((await planDca({...o,limitOffsetBps:'-10'})).price,'30030');
   assert.equal((await planDca({...o,orderType:'market'})).price,'30000.1');
   assert.equal((await planDca({...o,quoteAmount:'0.01'})).status,'error');
-  for (const invalid of [{maxOrderNotional:'0'}, {maxTotalNotional:'-1'}, {maxOpenOrders:1.5},
+  for (const invalid of [{maxOrderNotional:null}, {maxTotalNotional:null}, {maxOpenOrders:null}, {maxOrderNotional:'0'}, {maxTotalNotional:'-1'}, {maxOpenOrders:1.5},
     {runs:0}, {quoteAmount:50}, {interval:'0h'}, {limitOffsetBps:'Infinity'}, {live:'true'}]) {
     await assert.rejects(runDcaSchedule({...o, ...invalid}));
   }

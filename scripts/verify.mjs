@@ -31,7 +31,9 @@ try {
     const cli = join(cwd,'node_modules','.bin','dca-order-scheduler');
     const args = ['plan','--fixture','--exchange','gateio','--market','spot','--symbol','BTC/USDT','--side','buy',
       '--quote-amount','50','--interval','1h','--runs','1','--format','json'];
-    const plan = JSON.parse(run(cli,args,cwd));
+    const output = process.platform === 'win32' ?
+      run(process.execPath,[process.env.npm_execpath,'exec','--offline','--','dca-order-scheduler',...args],cwd) : run(cli,args,cwd);
+    const plan = JSON.parse(output);
     assert.equal(plan.notional,'49.7502');
     run(process.execPath,['--input-type=module','-e',`
       import assert from 'node:assert/strict';

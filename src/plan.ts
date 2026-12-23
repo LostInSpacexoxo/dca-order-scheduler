@@ -35,9 +35,9 @@ export function settings(o: DcaOptions) {
     exchange, market, symbol, fixture: o.fixture ?? false, side: o.side,
     quoteAmount: positive(o.quoteAmount, 'quoteAmount'), interval: intervalMs(o.interval),
     runs: positiveInteger(o.runs, 'runs'), orderType, limitOffsetBps: bps.toFixed(), minPrice, maxPrice,
-    maxOrderNotional: positive(o.maxOrderNotional ?? '100', 'maxOrderNotional'),
-    maxTotalNotional: positive(o.maxTotalNotional ?? '500', 'maxTotalNotional'),
-    maxOpenOrders: positiveInteger(o.maxOpenOrders ?? 1, 'maxOpenOrders')
+    maxOrderNotional: positive(o.maxOrderNotional === undefined ? '100' : o.maxOrderNotional, 'maxOrderNotional'),
+    maxTotalNotional: positive(o.maxTotalNotional === undefined ? '500' : o.maxTotalNotional, 'maxTotalNotional'),
+    maxOpenOrders: positiveInteger(o.maxOpenOrders === undefined ? 1 : o.maxOpenOrders, 'maxOpenOrders')
   };
 }
 export type Settings = ReturnType<typeof settings>;

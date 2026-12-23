@@ -93,7 +93,7 @@ Repeat the same run command to resume. A completed schedule returns its summary 
 
 - `symbol` uses `BASE/QUOTE`. `quoteAmount` always uses quote units. On spot, quantity is in base units. On perps, quantity is in venue contracts and `baseQuantity = quantity × contractSize`.
 - `interval` accepts positive integer milliseconds or a duration such as `15m`, `1h` or `1d`. `runs` counts scheduled opportunities, including price-guard skips. A restart can execute one overdue slot immediately. Subsequent slots observe the interval.
-- The reference price is the best bid/ask midpoint. A positive `limitOffsetBps` discounts buys and marks up sells. A negative offset crosses toward the other side. Buy limits round down and sell limits round up. Apply `--min-price` and `--max-price` to skip midpoints outside the inclusive bounds.
+- The reference price is the best bid/ask midpoint. A positive `limitOffsetBps` discounts buys and marks up sells. A negative offset moves toward the other side (for example, `--limit-offset-bps=-10`). Buy limits round down and sell limits round up. Apply `--min-price` and `--max-price` to skip midpoints outside the inclusive bounds.
 - `--order-type limit` places a good-till-canceled order. `--order-type market` uses a quote-funded market order for spot buys on Gate, KuCoin, Coinbase, Kraken and HTX. The venue receives the rounded quote funds and the preview shows the estimated base size.
 - For spot sells, perps and Hyperliquid spot buys, market mode uses a marketable immediate-or-cancel limit at the observed book edge. The order can fill partially or expire if liquidity moves. The plan's `execution` field identifies the wire behavior.
 - decimal.js handles price, tick, step, multiplier, notional, budgets and average-entry calculations. Financial inputs are decimal strings in the library. `plannedAverageEntry` is the weighted preview price across reserved runs. Execution prices, commissions, funding and realized P&L require venue fill data.
@@ -135,7 +135,7 @@ Use lowercase exchange names in CLI commands. Hyperliquid spot uses native token
 
 ```js
 import {
-  fetchVenueContext, planDca, runDcaSchedule, journalStatus, cancelManagedOrders
+  fetchVenueContext, planDca, runDcaSchedule, journalStatus
 } from 'dca-order-scheduler';
 
 const market = { exchange: 'kucoin', market: 'perp', symbol: 'BTC/USDT', fixture: true };

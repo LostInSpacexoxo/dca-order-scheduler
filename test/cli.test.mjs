@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 const base = ['--exchange','gateio','--market','spot','--symbol','BTC/USDT','--side','buy','--quote-amount','50',
@@ -50,7 +51,7 @@ test('README fixture examples reproduce the published bytes', t => {
   assert.equal(examples.length,3);
   for (const [,command,expected] of examples) {
     const run = spawnSync(process.execPath,['--import',new URL('./offline.mjs',import.meta.url).href,
-      new URL('../dist/cli.js',import.meta.url).pathname,...command.split(' ')],{cwd:dir,encoding:'utf8'});
+      fileURLToPath(new URL('../dist/cli.js',import.meta.url)),...command.split(' ')],{cwd:dir,encoding:'utf8'});
     assert.equal(run.status,0,run.stderr);
     assert.equal(run.stdout,expected);
   }
