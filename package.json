@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "axios": "1.21.1",
     "typescript": "5.9.3"
   }
 }

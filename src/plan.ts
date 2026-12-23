@@ -1,6 +1,5 @@
 import { D, decimal } from './decimal.js';
 import { fetchVenueContext, pairFor } from './context.js';
-import { amount } from './venues/shared.js';
 import type { DcaOptions, VenueContext } from './types.js';
 
 export function positiveInteger(value: number, name: string) {
@@ -24,8 +23,9 @@ export function settings(o: DcaOptions) {
   const bps = decimal(o.limitOffsetBps ?? '10', 'limitOffsetBps');
   if (bps.abs().gte(10000)) throw new Error('Offset must be between -10000 and 10000 bps');
   const positive = (v: string, label: string) => {
-    decimal(v, label);
-    return amount(v, label).toFixed();
+    const n = decimal(v, label);
+    if (!n.isPositive() || n.isZero()) throw new Error(`${label} must be positive`);
+    return n.toFixed();
   };
   const minPrice = o.minPrice === undefined ? undefined : positive(o.minPrice, 'minPrice');
   const maxPrice = o.maxPrice === undefined ? undefined : positive(o.maxPrice, 'maxPrice');
@@ -76,5 +76,7 @@ export function preview(o: Settings, context: VenueContext) {
 export type OrderPlan = ReturnType<typeof preview>;
 export async function planDca(options: DcaOptions) {
   const o = settings(options);
-  return preview(o, await fetchVenueContext(o));
+  const plan = preview(o, await fetchVenueContext(o));
+  const eligible = plan.status === 'planned' ? D.min(o.runs, new D(o.maxTotalNotional).divToInt(plan.notional)) : new D(0);
+  return {...plan, budgetedRuns: eligible.toNumber(), projectedNotional: eligible.times(plan.notional).toFixed()};
 }

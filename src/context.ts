@@ -1,3 +1,4 @@
+import { rejectTracing } from "./broker.js";
 import { exchanges, type Lookup, type VenueContext } from './types.js';
 import { amount } from './venues/shared.js';
 import { gate as gateio } from './venues/gate.js';
@@ -23,6 +24,7 @@ export function pairFor({ exchange, market, symbol, fixture }: Lookup) {
 
 export async function fetchVenueContext(options: Lookup): Promise<VenueContext> {
   const pair = pairFor(options);
+  if (!options.fixture) rejectTracing();
   const { exchange, market } = pair;
   try {
     const data = options.fixture ? fixtures[exchange][market] : await loadLive(pair);

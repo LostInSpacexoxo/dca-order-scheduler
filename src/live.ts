@@ -5,6 +5,7 @@ import type { Pair } from './venues/shared.js';
 // can pass through a JavaScript double. Small integers also serve as IDs/statuses.
 export const network = {
   timeout: 12_000,
+  maxRedirects: 0,
   transformResponse: [(body: string) => parse(body, null, token =>
     /^-?\d{1,15}$/.test(token) ? Number(token) : token)]
 };

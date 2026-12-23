@@ -34,7 +34,7 @@ export const fixtures: Record<Exchange, Record<Market, unknown>> = {
   },
   hyperliquid: {
     spot: { tokens: [{ name: 'USDC', index: 0, szDecimals: 2 }, { name: 'UBTC', index: 197, szDecimals: 5 }],
-      universe: [{ name: '@142', tokens: [197, 0] }] },
+      universe: [{ name: '@142', index: 142, tokens: [197, 0] }] },
     perp: { universe: [{ name: 'BTC', szDecimals: 5 }], collateralToken: 0 }
   }
 };
