@@ -1,6 +1,10 @@
 # dca-order-scheduler
 
 ```sh
+npm install dca-order-scheduler
+# or run without installing:
+npx dca-order-scheduler --help
+# or install from GitHub:
 npm install github:LostInSpacexoxo/dca-order-scheduler
 ```
 
